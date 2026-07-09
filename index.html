@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo Estilo Netflix</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #141414; color: white; }
+        h1, h2 { color: #E50914; }
+        .seccion { margin-bottom: 30px; background: #2f2f2f; padding: 15px; border-radius: 8px; }
+        button { background-color: #E50914; color: white; border: none; padding: 10px 15px; cursor: pointer; font-weight: bold; margin-right: 10px; border-radius: 4px; }
+        button:hover { background-color: #b80710; }
+        input { padding: 8px; margin: 5px; border-radius: 4px; border: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; background: #1f1f1f; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #444; }
+        th { background-color: #333; cursor: pointer; }
+        th:hover { color: #E50914; }
+        .controles { margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+    <h1>Catálogo de Películas y Series</h1>
+
+    <!-- FORMULARIOS -->
+    <div class="seccion">
+        <h2>Agregar Nueva Película</h2>
+        <form id="formPelicula">
+            <input type="text" id="peliNombre" placeholder="Nombre de la película" required>
+            <input type="text" id="peliDirector" placeholder="Director" required>
+            <input type="number" id="peliAnio" placeholder="Año de estreno" required>
+            <button type="submit">AGREGAR NUEVA PELÍCULA</button>
+        </form>
+    </div>
+
+    <div class="seccion">
+        <h2>Agregar Nueva Serie</h2>
+        <form id="formSerie">
+            <input type="text" id="serieNombre" placeholder="Nombre de la serie" required>
+            <input type="number" id="serieAnio" placeholder="Año de estreno" required>
+            <input type="number" id="serieTemporadas" placeholder="Número de temporadas" required>
+            <button type="submit">AGREGAR NUEVA SERIE</button>
+        </form>
+    </div>
+
+    <!-- VISUALIZACIÓN Y CONTROLES -->
+    <div class="seccion">
+        <h2>Listados</h2>
+        <div class="controles">
+            <button onclick="cargarDatos('peliculas')">LISTA DE PELÍCULAS</button>
+            <button onclick="cargarDatos('series')">LISTA DE SERIES</button>
+        </div>
+
+        <div id="divOrden" style="display:none; margin-bottom: 10px;">
+            <label>Ordenar por: </label>
+            <select id="selectOrden" onchange="cambiarOrden()">
+                <!-- Las opciones se cambian dinámicamente según lo que estemos viendo -->
+            </select>
+        </div>
+
+        <table id="tablaDatos" style="display:none;">
+            <thead id="tablaCabecera"></thead>
+            <tbody id="tablaCuerpo"></tbody>
+        </table>
+    </div>
+
+    <!-- LÓGICA EN JAVASCRIPT -->
+    <script>
+        const API_URL = 'http://localhost:3000/api/catalogo';
+        let datosActuales = [];
+        let tipoActual = ''; // 'peliculas' o 'series'
+
+        // Función para cargar los datos desde la API (GET)
+        async function cargarDatos(tipo) {
+            tipoActual = tipo;
+            try {
+                const response = await fetch(`${API_URL}?tipo=${tipo}`);
+                datosActuales = await response.json();
+                
+                configurarOpcionesOrden();
+                renderizarTabla();
+            } catch (error) {
+                console.error("Error al cargar datos:", error);
+                alert("No se pudo conectar con el servidor.");
+            }
+        }
+
+        // Configura el select de ordenamiento dependiendo de si es película o serie
+        function configurarOpcionesOrden() {
+            const select = document.getElementById('selectOrden');
+            document.getElementById('divOrden').style.display = 'block';
+            
+            if (tipoActual === 'peliculas') {
+                select.innerHTML = `
+                    <option value="nombre">Nombre</option>
+                    <option value="director">Director</option>
+                    <option value="anio">Año</option>
+                `;
+            } else {
+                select.innerHTML = `
+                    <option value="nombre">Nombre</option>
+                    <option value="anio">Año</option>
+                    <option value="temporadas">Temporadas</option>
+                `;
+            }
+        }
+
+        // Ordena los datos en memoria y vuelve a dibujar la tabla
+        function cambiarOrden() {
+            const criterio = document.getElementById('selectOrden').value;
+            
+            datosActuales.sort((a, b) => {
+                let valA = a[criterio];
+                let valB = b[criterio];
+
+                // Si es año o temporadas, los tratamos como números
+                if (criterio === 'anio' || criterio === 'temporadas') {
+                    return parseInt(valA) - parseInt(valB);
+                }
+                // Si es texto, orden alfabético plano
+                return valA.localeCompare(valB);
+            });
+
+            renderizarTabla();
+        }
+
+        // Dibuja la tabla en el DOM
+        function renderizarTabla() {
+            const tabla = document.getElementById('tablaDatos');
+            const cabecera = document.getElementById('tablaCabecera');
+            const cuerpo = document.getElementById('tablaCuerpo');
+            
+            tabla.style.display = 'table';
+            cuerpo.innerHTML = '';
+
+            if (tipoActual === 'peliculas') {
+                cabecera.innerHTML = `<tr><th>Nombre</th><th>Director</th><th>Año</th><th>Acción</th></tr>`;
+                datosActuales.forEach(item => {
+                    cuerpo.innerHTML += `
+                        <tr>
+                            <td>${item.nombre}</td>
+                            <td>${item.director}</td>
+                            <td>${item.anio}</td>
+                            <td><button style="padding: 5px 10px; font-size:12px;" onclick="eliminarItem('${item.nombre}')">Eliminar</button></td>
+                        </tr>`;
+                });
+            } else {
+                cabecera.innerHTML = `<tr><th>Nombre</th><th>Año</th><th>Temporadas</th><th>Acción</th></tr>`;
+                datosActuales.forEach(item => {
+                    cuerpo.innerHTML += `
+                        <tr>
+                            <td>${item.nombre}</td>
+                            <td>${item.anio}</td>
+                            <td>${item.temporadas}</td>
+                            <td><button style="padding: 5px 10px; font-size:12px;" onclick="eliminarItem('${item.nombre}')">Eliminar</button></td>
+                        </tr>`;
+                });
+            }
+        }
+
+        // Enviar datos mediante POST (Películas)
+        document.getElementById('formPelicula').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const body = {
+                tipo: 'peliculas',
+                nombre: document.getElementById('peliNombre').value,
+                director: document.getElementById('peliDirector').value,
+                anio: document.getElementById('peliAnio').value
+            };
+
+            await enviarDatos(body);
+            document.getElementById('formPelicula').reset();
+        });
+
+        // Enviar datos mediante POST (Series)
+        document.getElementById('formSerie').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const body = {
+                tipo: 'series',
+                nombre: document.getElementById('serieNombre').value,
+                anio: document.getElementById('serieAnio').value,
+                temporadas: document.getElementById('serieTemporadas').value
+            };
+
+            await enviarDatos(body);
+            document.getElementById('formSerie').reset();
+        });
+
+        async function enviarDatos(body) {
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                if (response.ok) {
+                    alert("¡Agregado con éxito!");
+                    if (tipoActual === body.tipo) cargarDatos(tipoActual); // Refresca si estamos viendo esa lista
+                }
+            } catch (error) {
+                console.error("Error al guardar:", error);
+            }
+        }
+
+        // Eliminar un elemento (DELETE)
+        async function eliminarItem(nombre) {
+            if (!confirm(`¿Seguro que quieres eliminar a "${nombre}"?`)) return;
+
+            try {
+                const response = await fetch(`${API_URL}/${encodeURIComponent(nombre)}?tipo=${tipoActual}`, {
+                    method: 'DELETE'
+                });
+                if (response.ok) {
+                    alert("Eliminado correctamente.");
+                    cargarDatos(tipoActual); // Refresca la lista actual
+                } else {
+                    alert("No se pudo eliminar.");
+                }
+            } catch (error) {
+                console.error("Error al eliminar:", error);
+            }
+        }
+    </script>
+</body>
+</html>
